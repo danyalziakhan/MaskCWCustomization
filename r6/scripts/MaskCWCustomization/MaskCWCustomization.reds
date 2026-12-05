@@ -12,7 +12,11 @@ public static func UseCWMask(game : GameInstance) -> Void {
     {
         return;
     }
-    if ((!ps.IsChasingPlayer() || Equals(ps.GetStarState(), EStarState.Active)) && !MaskCWCustomization.AllowInCombat())
+    if !ps.IsChasingPlayer()
+    {
+        return;
+    }
+    if Equals(ps.GetStarState(), EStarState.Active) && !MaskCWCustomization.AllowInCombat()
     {
         return;
     }

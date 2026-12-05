@@ -16,6 +16,10 @@ More customization features will come!
 
 Note: I looked at this mod when searching for similar idea, but I don't think that mod is working because those records are outdated in the latest game version.
 
+## Requirements
+
+Cyber Engine Tweaks, redscript and Native Settings UI.
+
 ## Installation
 
 1. Copy both "bin" and "r6" to your "\Cyberpunk 2077\" game folder.
@@ -32,7 +36,9 @@ The files will be located under the following directories:
 
 ## Credits
 
-Cyber Engine Tweaks: https://github.com/psiberx/cp2077-cet-kit
+Cyber Engine Tweaks: https://github.com/maximegmd/CyberEngineTweaks
+
+redscript: https://github.com/jac3km4/redscript
 
 Native Settings UI: https://www.nexusmods.com/cyberpunk2077/mods/3518
 

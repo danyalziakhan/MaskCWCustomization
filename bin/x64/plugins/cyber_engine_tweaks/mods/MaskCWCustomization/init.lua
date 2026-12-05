@@ -9,16 +9,23 @@ local settings = {
   allowInCombat = false,
 }
 
-function LoadSettings()
+local function LoadSettings()
   local file = io.open(configFileName, "r")
   if file ~= nil then
     local configStr = file:read("*a")
-    settings = json.decode(configStr)
     file:close()
+    local ok, loaded = pcall(json.decode, configStr)
+    if ok and type(loaded) == "table" then
+      for key, value in pairs(settings) do
+        if type(loaded[key]) == type(value) then
+          settings[key] = loaded[key]
+        end
+      end
+    end
   end
 end
 
-function SaveSettings()
+local function SaveSettings()
   local file = io.open(configFileName, "w")
   if file ~= nil then
     local jconfig = json.encode(settings)
@@ -28,23 +35,15 @@ function SaveSettings()
 end
 
 ---@param recordNameArray any
-function ArrayRemove(recordNameArray)
+local function ArrayRemove(recordNameArray)
   local newArray = TweakDB:GetFlat(recordNameArray)
   table.remove(newArray)
   TweakDB:SetFlat(recordNameArray, newArray)
 end
 
 ---@param recordNameArray any
----@param pos integer
-function ArrayRemoveAtPos(recordNameArray, pos)
-  local newArray = TweakDB:GetFlat(recordNameArray)
-  table.remove(newArray, pos)
-  TweakDB:SetFlat(recordNameArray, newArray)
-end
-
----@param recordNameArray any
 ---@param element any
-function ArrayInsert(recordNameArray, element)
+local function ArrayInsert(recordNameArray, element)
   local newArray = TweakDB:GetFlat(recordNameArray)
   table.insert(newArray, element)
   TweakDB:SetFlat(recordNameArray, newArray)
@@ -53,13 +52,33 @@ end
 ---@param recordNameArray any
 ---@param element any
 ---@param pos integer
-function ArrayInsertAtPos(recordNameArray, element, pos)
+local function ArrayInsertAtPos(recordNameArray, element, pos)
   local newArray = TweakDB:GetFlat(recordNameArray)
   table.insert(newArray, pos, element)
   TweakDB:SetFlat(recordNameArray, newArray)
 end
 
-function CreateGameplayLogicPackageUIData(recordName, floatValues, iconPath, intValues, localizedDescription,
+local function IsRechargeModifier(id)
+  local statType = TweakDB:GetFlat(TweakDBID.new(id, ".statType"))
+  return statType ~= nil and tostring(statType) == tostring(TweakDBID.new("BaseStats.CWMaskRechargeDuration"))
+end
+
+local function IsCombatPrereq(id)
+  local stateName = TweakDB:GetFlat(TweakDBID.new(id, ".stateName"))
+  return stateName ~= nil and Game.NameToString(stateName) == "InCombat"
+end
+
+local function ArrayRemoveMatching(recordNameArray, predicate)
+  local newArray = {}
+  for _, id in ipairs(TweakDB:GetFlat(recordNameArray)) do
+    if not predicate(id) then
+      table.insert(newArray, id)
+    end
+  end
+  TweakDB:SetFlat(recordNameArray, newArray)
+end
+
+local function CreateGameplayLogicPackageUIData(recordName, floatValues, iconPath, intValues, localizedDescription,
                                           localizedName, nameValues, stats)
   if TweakDB:GetRecord(recordName) == nil then
     TweakDB:CreateRecord(recordName, "gamedataGameplayLogicPackageUIData_Record")
@@ -78,7 +97,7 @@ function CreateGameplayLogicPackageUIData(recordName, floatValues, iconPath, int
   end
 end
 
-function CreateConstantStatModifier(recordName, modifierType, statType, value)
+local function CreateConstantStatModifier(recordName, modifierType, statType, value)
   if TweakDB:GetRecord(recordName) == nil then
     TweakDB:CreateRecord(recordName, "gamedataConstantStatModifier_Record")
     TweakDB:SetFlatNoUpdate(recordName .. ".modifierType", modifierType)
@@ -92,14 +111,13 @@ function CreateConstantStatModifier(recordName, modifierType, statType, value)
   end
 end
 
-function CreateMaskCWGameplayLogicPackage(recordName, UIData)
+local function CreateMaskCWGameplayLogicPackage(recordName, UIData)
   if TweakDB:GetRecord(recordName) == nil then
     TweakDB:CreateRecord(recordName, "gamedataGameplayLogicPackage_Record")
     TweakDB:SetFlatNoUpdate(recordName .. ".UIData", UIData)
     TweakDB:SetFlatNoUpdate(recordName .. ".animationWrapperOverrides", {})
     TweakDB:SetFlatNoUpdate(recordName .. ".effectors", {})
     TweakDB:SetFlatNoUpdate(recordName .. ".items", {})
-    TweakDB:SetFlatNoUpdate(recordName .. ".prereq", nil)
     TweakDB:SetFlatNoUpdate(recordName .. ".stackable", false)
     TweakDB:SetFlatNoUpdate(recordName .. ".statPools", {})
     TweakDB:SetFlatNoUpdate(recordName .. ".stats", {})
@@ -109,7 +127,6 @@ function CreateMaskCWGameplayLogicPackage(recordName, UIData)
     TweakDB:SetFlat(recordName .. ".animationWrapperOverrides", {})
     TweakDB:SetFlat(recordName .. ".effectors", {})
     TweakDB:SetFlat(recordName .. ".items", {})
-    TweakDB:SetFlat(recordName .. ".prereq", nil)
     TweakDB:SetFlat(recordName .. ".stackable", false)
     TweakDB:SetFlat(recordName .. ".statPools", {})
     TweakDB:SetFlat(recordName .. ".stats", {})
@@ -117,7 +134,7 @@ function CreateMaskCWGameplayLogicPackage(recordName, UIData)
 end
 
 -- CyberwareAction.UseCWMask_inline0
-function CreateCWMaskCombatPSMPrereq(recordName)
+local function CreateCWMaskCombatPSMPrereq(recordName)
   if TweakDB:GetRecord(recordName) == nil then
     TweakDB:CreateRecord(recordName, "gamedataIPrereq_Record")
     TweakDB:SetFlatNoUpdate(recordName .. ".stateName", "InCombat")
@@ -131,7 +148,7 @@ function CreateCWMaskCombatPSMPrereq(recordName)
   end
 end
 
-function SetTweak()
+local function SetTweak()
   -- base\gameplay\static_data\database\characters\player\player_base_stats.tweak
   -- {
   --   statType = "BaseStats.CWMaskRechargeDuration";
@@ -159,35 +176,41 @@ function SetTweak()
   end
 
   if CreateConstantStatModifier("Items.MaskCWCooldownConstantStatModifier", "Additive", "BaseStats.CWMaskRechargeDuration", -1500.000000 + settings.cwCooldown) then
-    ArrayRemove("Items.MaskCW.statModifiers")
+    ArrayRemoveMatching("Items.MaskCW.statModifiers", IsRechargeModifier)
     ArrayInsert("Items.MaskCW.statModifiers", "Items.MaskCWCooldownConstantStatModifier")
   end
 
   if CreateConstantStatModifier("Items.MaskCWPlusCooldownConstantStatModifier", "Additive", "BaseStats.CWMaskRechargeDuration", -1500.000000 + settings.cwPlusCooldown) then
-    ArrayRemove("Items.MaskCWPlus.statModifiers")
+    ArrayRemoveMatching("Items.MaskCWPlus.statModifiers", IsRechargeModifier)
     ArrayInsert("Items.MaskCWPlus.statModifiers", "Items.MaskCWPlusCooldownConstantStatModifier")
   end
 
   if CreateConstantStatModifier("Items.MaskCWPlusPlusCooldownConstantStatModifier", "Additive", "BaseStats.CWMaskRechargeDuration", -1500.000000 + settings.cwPlusPlusCooldown) then
-    ArrayRemove("Items.MaskCWPlusPlus.statModifiers")
+    ArrayRemoveMatching("Items.MaskCWPlusPlus.statModifiers", IsRechargeModifier)
     ArrayInsert("Items.MaskCWPlusPlus.statModifiers", "Items.MaskCWPlusPlusCooldownConstantStatModifier")
   end
 
-  local instigatorPrereqs = TweakDB:GetFlat('CyberwareAction.UseCWMask.instigatorPrereqs')
+  local hasCombatPrereq = false
+
+  for _, id in ipairs(TweakDB:GetFlat("CyberwareAction.UseCWMask.instigatorPrereqs")) do
+    if IsCombatPrereq(id) then
+      hasCombatPrereq = true
+    end
+  end
 
   if settings.allowInCombat then
-    if #instigatorPrereqs == 2 then
-      ArrayRemoveAtPos("CyberwareAction.UseCWMask.instigatorPrereqs", 1)
+    if hasCombatPrereq then
+      ArrayRemoveMatching("CyberwareAction.UseCWMask.instigatorPrereqs", IsCombatPrereq)
     end
   else
-    if #instigatorPrereqs < 2 then
+    if not hasCombatPrereq then
       CreateCWMaskCombatPSMPrereq("CyberwareAction.UseCWMaskCombatPSMPrereq")
       ArrayInsertAtPos("CyberwareAction.UseCWMask.instigatorPrereqs", "CyberwareAction.UseCWMaskCombatPSMPrereq", 1)
     end
   end
 end
 
-function InitializeUI()
+local function InitializeUI()
   nativeSettings = GetMod("nativeSettings")
 
   if nativeSettings == nil then return end
@@ -255,7 +278,7 @@ function InitializeUI()
 
   -- Miscellaneous customization
   nativeSettings.addSwitch("/MaskCWCustomization/Miscellaneous", "Deactivate Prevention Up To Five Stars",
-    "Disable the police even when there are five stars", settings.allowInCombat, false, function(state)
+    "Disable the police even when there are five stars", settings.deactivatePreventionUptoFiveStars, false, function(state)
       settings.deactivatePreventionUptoFiveStars = state
       SetTweak()
       SaveSettings()
